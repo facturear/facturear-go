@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go: ['1.21', '1.26', '1.27']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+          cache: false
+      - run: test -z "$(gofmt -l .)" && go vet ./...
+      - name: Start the mock API
+        run: |
+          python3 testdata/mock_server.py > /dev/null &
+          curl --retry 20 --retry-connrefused --retry-delay 1 -sf http://127.0.0.1:8765/__health
+      - run: go test -race ./...
